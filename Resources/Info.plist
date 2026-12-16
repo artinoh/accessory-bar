@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>CFBundleIconFile</key><string>AccessoryBar.icns</string>
+    <key>CFBundleExecutable</key><string>AccessoryBar</string>
+    <key>CFBundleIdentifier</key><string>local.artin.AccessoryBar</string>
+    <key>CFBundleName</key><string>Accessory Bar</string>
+    <key>CFBundleDisplayName</key><string>Accessory Bar</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSUIElement</key><true/>
+    <key>LSMultipleInstancesProhibited</key><true/>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Show the battery levels of your connected accessories in the menu bar.</string>
+</dict>
+</plist>
