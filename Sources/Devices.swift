@@ -69,11 +69,7 @@ struct ChargingReport {
 
     func applying(to reading: Reading) -> Reading {
         var result = reading
-        let levels = states[reading.deviceName] ?? [:]
-        result.isCharging = levels[reading.level] == true
-        if reading.wired, levels.count == 2, levels[reading.level] != nil {
-            result.alternateLevel = levels.keys.first { $0 != reading.level }
-        }
+        result.isCharging = states[reading.deviceName]?[reading.level] == true
         if let level = reading.caseLevel {
             result.caseIsCharging = states[reading.deviceName + " Case"]?[level] == true
         }

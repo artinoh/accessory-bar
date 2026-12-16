@@ -46,7 +46,6 @@ struct Reading: Equatable {
     let caseLevel: Int?
     var isCharging = false
     var caseIsCharging = false
-    var alternateLevel: Int?
 
     init?(_ kind: Accessory, main: Int?, wired: Bool = false, left: Int? = nil,
           right: Int? = nil, caseLevel: Int? = nil, deviceName: String? = nil) {

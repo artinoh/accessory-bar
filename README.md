@@ -8,7 +8,7 @@ make build
 open ".build/Accessory Bar.app"
 ```
 
-A small bolt next to a percentage means macOS reports that accessory is charging. The AirPods case has a separate indicator in the menu. Click the percentages for details. AirPods show the lower reported earbud level. Click to see the left, right, and case readings that macOS supplies. The case reading may be the last value the earbuds reported. The bar shows one reading per accessory type. A live hardware reading takes priority over a duplicate Bluetooth report. If macOS lists two percentages for the same wired accessory, the menu shows the second reading alongside the USB source.
+A small bolt next to a percentage means macOS reports that accessory is charging. The AirPods case has a separate indicator in the menu. Click the percentages for details. AirPods show the lower reported earbud level. Click to see the left, right, and case readings that macOS supplies. The case reading may be the last value the earbuds reported. The bar shows one reading per accessory type. A live hardware reading takes priority over a duplicate Bluetooth report.
 
 The app refreshes after audio device changes, on wake, and every 12 seconds. Use **Refresh Now** to update immediately. When no supported device reports a charge, the menu bar item disappears. Open the app again from Spotlight to reach its menu.
 

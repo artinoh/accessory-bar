@@ -58,9 +58,10 @@ struct BatteryTests {
          -Magic Trackpad (id=888)\t93%; AC attached; not charging present: true
         """)
         let charging = fullStatus.applying(to: full)
-        precondition(charging.isCharging && charging.level == 100 && charging.alternateLevel == 93)
+        precondition(charging.isCharging && charging.level == 100)
+        precondition(charging.detail == "USB" && !charging.summary.contains("93%"))
         let wireless = fullStatus.applying(to: Reading(.trackpad, main: 93)!)
-        precondition(!wireless.isCharging && wireless.alternateLevel == nil)
+        precondition(!wireless.isCharging && wireless.level == 93 && wireless.detail == "Bluetooth")
         precondition(!ChargingReport("").applying(to: full).isCharging)
         var received: [Reading] = []
         let monitor = BatteryMonitor(hid: StubSource(readings: wired),

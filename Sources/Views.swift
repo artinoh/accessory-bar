@@ -14,7 +14,6 @@ private extension Accessory {
 
 extension Reading {
     var detail: String {
-        if let alternateLevel { return "USB · macOS also reports \(alternateLevel)%" }
         let values = [left.map { "Left \($0)%" }, right.map { "Right \($0)%" },
                       caseLevel.map { "Case \($0)%" }].compactMap { $0 }
         return values.isEmpty ? (wired ? "USB" : "Bluetooth") : values.joined(separator: "   ")
