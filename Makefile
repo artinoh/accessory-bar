@@ -16,7 +16,7 @@ build:
 
 test:
 	mkdir -p "$(BUILD)"
-	"$(SWIFT)" $(FLAGS) Sources/Battery.swift Sources/Devices.swift Sources/Monitor.swift Sources/Views.swift Tests/*.swift -o "$(BUILD)/Tests"
+	"$(SWIFT)" $(FLAGS) $(filter-out Sources/App.swift,$(wildcard Sources/*.swift)) Tests/*.swift -o "$(BUILD)/Tests"
 	"$(BUILD)/Tests"
 
 run: build

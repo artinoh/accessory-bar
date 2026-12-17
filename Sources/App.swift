@@ -8,6 +8,11 @@ final class AccessoryBar: NSObject, NSApplicationDelegate {
     private var readings: [Reading] = []
     private lazy var monitor = BatteryMonitor { [weak self] values in self?.show(values) }
 
+    private lazy var middleClick = MiddleClickService { [weak self] in
+        guard let self, let status = self.status else { return }
+        status.menu = self.makeMenu()
+    }
+
     static func main() {
         let app = NSApplication.shared
         let delegate = AccessoryBar()
@@ -18,6 +23,11 @@ final class AccessoryBar: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         monitor.start()
+        if CommandLine.arguments.contains("--enable-middle-click") {
+            middleClick.setEnabled(true)
+        } else {
+            middleClick.start()
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -61,6 +71,19 @@ final class AccessoryBar: NSObject, NSApplicationDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Refresh Now", action: #selector(refresh), keyEquivalent: "r").target = self
+        let gesture = menu.addItem(withTitle: "Three-Finger Middle Click", action: #selector(toggleMiddleClick),
+                                   keyEquivalent: "")
+        gesture.target = self
+        gesture.state = middleClick.active ? .on : (middleClick.enabled ? .mixed : .off)
+        if middleClick.enabled && !middleClick.active {
+            if AXIsProcessTrusted() {
+                let title = middleClick.awaitingTrackpad ? "Waiting for a trackpad" : "Waiting for mouse access"
+                menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
+            } else {
+                menu.addItem(withTitle: "Allow Accessibility…", action: #selector(showAccess), keyEquivalent: "")
+                    .target = self
+            }
+        }
         let login = menu.addItem(withTitle: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -72,6 +95,16 @@ final class AccessoryBar: NSObject, NSApplicationDelegate {
 
     @objc private func refresh() {
         monitor.refresh()
+    }
+
+    @objc private func toggleMiddleClick() {
+        middleClick.setEnabled(!middleClick.enabled)
+    }
+
+    @objc private func showAccess() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     @objc private func toggleLogin() {

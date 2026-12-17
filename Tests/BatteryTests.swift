@@ -8,6 +8,7 @@ private struct StubSource: BatterySource {
 @main
 struct BatteryTests {
     static func main() {
+        testMiddleClick()
         let data = Data("""
         {
           "SPBluetoothDataType": [{
