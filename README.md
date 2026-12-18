@@ -14,13 +14,21 @@ The app refreshes after audio device changes, on wake, and every 12 seconds. Use
 
 To run automatically, put the app in Applications and choose **Open at Login** from its menu. Quit any running copy before replacing the app.
 
+## Scroll speed
+
+Click the percentages in the menu bar and drag **Scroll Speed**. The slider adjusts vertical and horizontal scrolling for both trackpads and mice from 0.5× to 3.0× in 0.1× steps. Click the reset arrow to restore the normal 1.0× speed.
+
+The setting takes effect immediately and is saved across launches. It applies only while Accessory Bar runs and leaves macOS settings unchanged. Command-scroll and Control-scroll pass through unchanged. Custom speed needs **System Settings → Privacy & Security → Accessibility → Accessory Bar**, independently of the three-finger click option.
+
+**Natural Scrolling** changes the Mac’s scroll direction for both the trackpad and mouse. A checkmark means content moves in the same direction as your fingers. This is the macOS setting, so it persists when you quit Accessory Bar.
+
 ## Three-finger middle-click
 
 Choose **Three-Finger Middle Click** in the menu, then grant Accessory Bar permission in **System Settings → Privacy & Security → Accessibility**. The switch shows a dash until the feature is ready. The battery display works without this permission.
 
 Point at a link and press the trackpad once with three fingers. The app changes that button press and release into a standard middle-click. Browsers decide whether a new tab opens in the foreground. Other apps receive their usual middle-click action. Turn off the menu option to stop the remapping. If macOS three-finger drag is enabled, its simulated clicks can conflict with this gesture.
 
-The app uses the private macOS MultitouchSupport framework to count simultaneous contacts. It ignores their coordinates and keeps no input history. The system event filter handles only left and right mouse button presses, drags and releases. A macOS update could change the framework. A locally rebuilt app may need fresh Accessibility approval.
+The app uses the private macOS MultitouchSupport framework to count simultaneous contacts. It ignores their coordinates and keeps no input history. The system event filter handles left and right mouse button presses, drags and releases when middle-click is enabled. It handles scroll events only when a custom speed is active. A macOS update could change the framework. A locally rebuilt app may need fresh Accessibility approval.
 
 ## Code
 
@@ -29,7 +37,10 @@ The app uses the private macOS MultitouchSupport framework to count simultaneous
 - `Monitor.swift` coordinates reads off the main thread and delivers changes to the UI.
 - `Views.swift` draws the menu bar label and device list.
 - `TrackpadContacts.swift` counts contacts on each built-in or external trackpad.
-- `MiddleClick.swift` handles permissions and maps button events.
+- `MiddleClick.swift` maps button events.
+- `PointerService.swift` manages the event filter, preferences and Accessibility access.
+- `ScrollSpeed.swift` scales scroll distances. `ScrollSpeedView.swift` provides the slider and reset control.
+- `NaturalScrolling.swift` reads and updates the system scroll direction. It uses the private PreferencePanesSupport framework when available.
 - `App.swift` manages the status item and menu actions.
 
 The app does not record keystrokes, capture audio, store Bluetooth reports, or use a network service.

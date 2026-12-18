@@ -3,12 +3,12 @@ import ServiceManagement
 
 @main
 @MainActor
-final class AccessoryBar: NSObject, NSApplicationDelegate {
+final class AccessoryBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var status: NSStatusItem?
     private var readings: [Reading] = []
     private lazy var monitor = BatteryMonitor { [weak self] values in self?.show(values) }
 
-    private lazy var middleClick = MiddleClickService { [weak self] in
+    private lazy var pointer = PointerService { [weak self] in
         guard let self, let status = self.status else { return }
         status.menu = self.makeMenu()
     }
@@ -24,9 +24,9 @@ final class AccessoryBar: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         monitor.start()
         if CommandLine.arguments.contains("--enable-middle-click") {
-            middleClick.setEnabled(true)
+            pointer.setMiddleClick(true)
         } else {
-            middleClick.start()
+            pointer.start()
         }
     }
 
@@ -60,6 +60,7 @@ final class AccessoryBar: NSObject, NSApplicationDelegate {
 
     private func makeMenu() -> NSMenu {
         let menu = NSMenu(title: "Accessory Bar")
+        menu.delegate = self
         if readings.isEmpty {
             menu.addItem(withTitle: "No connected accessories", action: nil, keyEquivalent: "")
         } else {
@@ -70,19 +71,26 @@ final class AccessoryBar: NSObject, NSApplicationDelegate {
             menu.addItem(item)
         }
         menu.addItem(.separator())
+        let speed = NSMenuItem()
+        let width = max(254, menu.items.first?.view?.frame.width ?? 0)
+        speed.view = ScrollSpeedView(speed: pointer.speed, width: width, changed: pointer.setSpeed)
+        menu.addItem(speed)
+        let natural = menu.addItem(withTitle: "Natural Scrolling", action: #selector(toggleNaturalScrolling),
+                                   keyEquivalent: "")
+        natural.target = self
+        natural.state = NaturalScrolling.enabled ? .on : .off
+        if pointer.needsAccess {
+            menu.addItem(withTitle: "Allow Accessibility…", action: #selector(showAccess), keyEquivalent: "")
+                .target = self
+        }
+        menu.addItem(.separator())
         menu.addItem(withTitle: "Refresh Now", action: #selector(refresh), keyEquivalent: "r").target = self
         let gesture = menu.addItem(withTitle: "Three-Finger Middle Click", action: #selector(toggleMiddleClick),
                                    keyEquivalent: "")
         gesture.target = self
-        gesture.state = middleClick.active ? .on : (middleClick.enabled ? .mixed : .off)
-        if middleClick.enabled && !middleClick.active {
-            if AXIsProcessTrusted() {
-                let title = middleClick.awaitingTrackpad ? "Waiting for a trackpad" : "Waiting for mouse access"
-                menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
-            } else {
-                menu.addItem(withTitle: "Allow Accessibility…", action: #selector(showAccess), keyEquivalent: "")
-                    .target = self
-            }
+        gesture.state = pointer.middleClickActive ? .on : (pointer.middleClickEnabled ? .mixed : .off)
+        if pointer.middleClickEnabled && !pointer.middleClickActive && !pointer.needsAccess {
+            menu.addItem(withTitle: "Waiting for a trackpad", action: nil, keyEquivalent: "")
         }
         let login = menu.addItem(withTitle: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
@@ -93,12 +101,26 @@ final class AccessoryBar: NSObject, NSApplicationDelegate {
         return menu
     }
 
+    func menuWillOpen(_ menu: NSMenu) {
+        let natural = menu.items.first { $0.action == #selector(toggleNaturalScrolling) }
+        natural?.state = NaturalScrolling.enabled ? .on : .off
+    }
+
+    @objc private func toggleNaturalScrolling() {
+        if !NaturalScrolling.setEnabled(!NaturalScrolling.enabled) {
+            let alert = NSAlert()
+            alert.messageText = "Couldn’t change Natural Scrolling"
+            alert.informativeText = "macOS didn’t save your scrolling preference."
+            alert.runModal()
+        }
+    }
+
     @objc private func refresh() {
         monitor.refresh()
     }
 
     @objc private func toggleMiddleClick() {
-        middleClick.setEnabled(!middleClick.enabled)
+        pointer.setMiddleClick(!pointer.middleClickEnabled)
     }
 
     @objc private func showAccess() {

@@ -9,6 +9,7 @@ private struct StubSource: BatterySource {
 struct BatteryTests {
     static func main() {
         testMiddleClick()
+        testScrollSpeed()
         let data = Data("""
         {
           "SPBluetoothDataType": [{
