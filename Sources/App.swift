@@ -25,6 +25,8 @@ final class AccessoryBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         monitor.start()
         if CommandLine.arguments.contains("--enable-middle-click") {
             pointer.setMiddleClick(true)
+        } else if CommandLine.arguments.contains("--enable-swipe-arrows") {
+            pointer.setSwipeArrows(true)
         } else {
             pointer.start()
         }
@@ -85,11 +87,14 @@ final class AccessoryBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Refresh Now", action: #selector(refresh), keyEquivalent: "r").target = self
-        let gesture = menu.addItem(withTitle: "Three-Finger Middle Click", action: #selector(toggleMiddleClick),
-                                   keyEquivalent: "")
-        gesture.target = self
-        gesture.state = pointer.middleClickActive ? .on : (pointer.middleClickEnabled ? .mixed : .off)
-        if pointer.middleClickEnabled && !pointer.middleClickActive && !pointer.needsAccess {
+        func gesture(_ name: String, _ action: Selector, enabled: Bool) {
+            let item = menu.addItem(withTitle: name, action: action, keyEquivalent: "")
+            item.target = self
+            item.state = enabled ? (pointer.gesturesActive ? .on : .mixed) : .off
+        }
+        gesture("Three-Finger Middle Click", #selector(toggleMiddleClick), enabled: pointer.middleClickEnabled)
+        gesture("Four-Finger Swipe for Arrows", #selector(toggleSwipeArrows), enabled: pointer.swipeArrowsEnabled)
+        if pointer.gesturesEnabled && !pointer.gesturesActive && !pointer.needsAccess {
             menu.addItem(withTitle: "Waiting for a trackpad", action: nil, keyEquivalent: "")
         }
         let login = menu.addItem(withTitle: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
@@ -121,6 +126,10 @@ final class AccessoryBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleMiddleClick() {
         pointer.setMiddleClick(!pointer.middleClickEnabled)
+    }
+
+    @objc private func toggleSwipeArrows() {
+        pointer.setSwipeArrows(!pointer.swipeArrowsEnabled)
     }
 
     @objc private func showAccess() {

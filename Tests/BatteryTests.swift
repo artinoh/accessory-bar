@@ -9,6 +9,7 @@ private struct StubSource: BatterySource {
 struct BatteryTests {
     static func main() {
         testMiddleClick()
+        testSwipeArrows()
         testScrollSpeed()
         let data = Data("""
         {

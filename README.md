@@ -28,7 +28,11 @@ Choose **Three-Finger Middle Click** in the menu, then grant Accessory Bar permi
 
 Point at a link and press the trackpad once with three fingers. The app changes that button press and release into a standard middle-click. Browsers decide whether a new tab opens in the foreground. Other apps receive their usual middle-click action. Turn off the menu option to stop the remapping. If macOS three-finger drag is enabled, its simulated clicks can conflict with this gesture.
 
-The app uses the private macOS MultitouchSupport framework to count simultaneous contacts. It ignores their coordinates and keeps no input history. The system event filter handles left and right mouse button presses, drags and releases when middle-click is enabled. It handles scroll events only when a custom speed is active. A macOS update could change the framework. A locally rebuilt app may need fresh Accessibility approval.
+## Four-finger swipe for arrows
+
+Choose **Four-Finger Swipe for Arrows** in the menu. Swipe left or right with four fingers to send one Left Arrow or Right Arrow keypress to the active app. Lift your fingers before swiping again. The direction follows your fingers regardless of Natural Scrolling. Three-finger swipes still switch desktops if enabled in macOS. Vertical gestures and the middle-click option work independently.
+
+The app uses Accessibility and the private macOS MultitouchSupport framework. Middle-click only needs the contact count. With swipe arrows enabled, the app compares four finger positions in memory and filters the matching horizontal desktop gesture. Turning the option off restores the usual behavior without changing system settings. The app saves the toggle and keeps no input history. A macOS update could change these private interfaces. A locally rebuilt app may need fresh Accessibility approval.
 
 ## Code
 
@@ -36,7 +40,8 @@ The app uses the private macOS MultitouchSupport framework to count simultaneous
 - `Devices.swift` supplies two implementations of `BatterySource`. One reads IOKit. The other parses only connected devices from the local Bluetooth report. Charging status comes from `pmset -g accps` and must match the connected accessory’s name and percentage.
 - `Monitor.swift` coordinates reads off the main thread and delivers changes to the UI.
 - `Views.swift` draws the menu bar label and device list.
-- `TrackpadContacts.swift` counts contacts on each built-in or external trackpad.
+- `TrackpadContacts.swift` reads contact counts and four-finger positions per trackpad.
+- `SwipeArrows.swift` recognizes horizontal swipes, filters desktop gestures and sends arrow keys.
 - `MiddleClick.swift` maps button events.
 - `PointerService.swift` manages the event filter, preferences and Accessibility access.
 - `ScrollSpeed.swift` scales scroll distances. `ScrollSpeedView.swift` provides the slider and reset control.

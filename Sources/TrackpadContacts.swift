@@ -32,24 +32,55 @@ private struct Multitouch {
     }
 }
 
+private struct TrackpadFrame {
+    var fingers = 0
+    var timestamp: TimeInterval = 0
+    var swipe = FourFingerSwipe()
+    var onSwipe: ((ArrowKey) -> Void)?
+
+    mutating func update(_ data: UnsafeRawPointer?, count: Int) {
+        fingers = count
+        timestamp = ProcessInfo.processInfo.systemUptime
+        guard let onSwipe, let key = swipe.update(count: count, positions: Self.positions(data)) else { return }
+        DispatchQueue.main.async { onSwipe(key) }
+    }
+
+    private static func positions(_ data: UnsafeRawPointer?) -> [SIMD2<Float>] {
+        guard let data else { return [] }
+        let stride = 96
+        var points: [(id: Int32, position: SIMD2<Float>)] = []
+        for index in 0..<4 {
+            let touch = data.advanced(by: index * stride)
+            let state = touch.load(fromByteOffset: 20, as: Int32.self)
+            guard state == 3 || state == 4 else { return [] }
+            let id = touch.load(fromByteOffset: 16, as: Int32.self)
+            let point = touch.loadUnaligned(fromByteOffset: 32, as: SIMD2<Float>.self)
+            guard (0...1).contains(point.x), (0...1).contains(point.y) else { return [] }
+            points.append((id, point))
+        }
+        return points.sorted { $0.id < $1.id }.map(\.position)
+    }
+}
+
 final class TrackpadContacts {
     private static let api = Multitouch()
-    private static let frames = OSAllocatedUnfairLock(initialState: [UInt: TimeInterval]())
-    private static let callback: Frame = { device, _, count, _, _ in
-        let time = count == 3 ? ProcessInfo.processInfo.systemUptime : nil
+    private static let frames = OSAllocatedUnfairLock(initialState: [UInt: TrackpadFrame]())
+    private static let callback: Frame = { device, data, count, _, _ in
         let key = UInt(bitPattern: device)
-        frames.withLock { $0[key] = time }
+        frames.withLockUnchecked { $0[key]?.update(data, count: Int(count)) }
     }
     private var devices: [io_service_t: AnyObject] = [:]
 
-    var hasThreeFingers: Bool {
+    func hasFingers(_ count: Int) -> Bool {
         let cutoff = ProcessInfo.processInfo.systemUptime - 0.2
-        return Self.frames.withLock { $0.values.contains { $0 >= cutoff } }
+        return Self.frames.withLock {
+            $0.values.contains { $0.fingers == count && $0.timestamp >= cutoff }
+        }
     }
 
     var count: Int { devices.count }
 
-    func refresh() {
+    func refresh(onSwipe: ((ArrowKey) -> Void)? = nil) {
         guard let api = Self.api, let list = api.list()?.takeRetainedValue() else { return }
         var present = Set<io_service_t>()
         for index in 0..<CFArrayGetCount(list) {
@@ -69,6 +100,14 @@ final class TrackpadContacts {
             }
         }
         for id in devices.keys where !present.contains(id) { remove(id) }
+        for device in devices.values {
+            let key = UInt(bitPattern: Unmanaged.passUnretained(device).toOpaque())
+            Self.frames.withLock { frames in
+                if frames[key] == nil || (frames[key]?.onSwipe == nil) != (onSwipe == nil) {
+                    frames[key] = TrackpadFrame(onSwipe: onSwipe)
+                }
+            }
+        }
     }
 
     private func remove(_ id: io_service_t) {

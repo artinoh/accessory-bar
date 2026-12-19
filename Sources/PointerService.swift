@@ -4,6 +4,7 @@ import ApplicationServices
 final class PointerService {
     private let contacts = TrackpadContacts()
     private var click = MiddleClick()
+    private var desktopSwipe = DesktopSwipeFilter()
     private var tap: CFMachPort?
     private var timer: Timer?
     private let changed: () -> Void
@@ -19,7 +20,9 @@ final class PointerService {
 
     var speed: Double { scroll.multiplier }
     var middleClickEnabled: Bool { defaults.bool(forKey: "threeFingerMiddleClick") }
-    var middleClickActive: Bool { middleClickEnabled && tap != nil && contacts.count > 0 }
+    var swipeArrowsEnabled: Bool { defaults.bool(forKey: "fourFingerSwipeArrows") }
+    var gesturesEnabled: Bool { middleClickEnabled || swipeArrowsEnabled }
+    var gesturesActive: Bool { tap != nil && contacts.count > 0 }
     private(set) var needsAccess = false
 
     func setSpeed(_ value: Double) {
@@ -37,9 +40,15 @@ final class PointerService {
         changed()
     }
 
+    func setSwipeArrows(_ value: Bool) {
+        defaults.set(value, forKey: "fourFingerSwipeArrows")
+        start(prompt: value)
+        changed()
+    }
+
     func start(prompt: Bool = false) {
         timer?.invalidate()
-        guard middleClickEnabled || speed != 1 else {
+        guard gesturesEnabled || speed != 1 else {
             stop()
             if needsAccess {
                 needsAccess = false
@@ -57,15 +66,26 @@ final class PointerService {
     }
 
     private func sync() {
-        let previous = (middleClickActive, needsAccess)
-        defer { if (middleClickActive, needsAccess) != previous { changed() } }
+        let previous = (gesturesActive, needsAccess)
+        defer { if (gesturesActive, needsAccess) != previous { changed() } }
         needsAccess = !AXIsProcessTrusted()
         guard !needsAccess else { stop(); return }
-        if middleClickEnabled { contacts.refresh() } else { contacts.stop() }
+        if gesturesEnabled {
+            let send: (ArrowKey) -> Void = { [weak self] key in
+                guard let self, self.gesturesActive, self.swipeArrowsEnabled else { return }
+                key.press()
+            }
+            contacts.refresh(onSwipe: swipeArrowsEnabled ? send : nil)
+        } else {
+            contacts.stop()
+        }
         var events: [CGEventType] = []
-        if middleClickEnabled && contacts.count > 0 {
-            events = [.leftMouseDown, .leftMouseDragged, .leftMouseUp,
-                      .rightMouseDown, .rightMouseDragged, .rightMouseUp]
+        if contacts.count > 0 {
+            if middleClickEnabled {
+                events = [.leftMouseDown, .leftMouseDragged, .leftMouseUp,
+                          .rightMouseDown, .rightMouseDragged, .rightMouseUp]
+            }
+            if swipeArrowsEnabled { events += [DesktopSwipeFilter.gesture, DesktopSwipeFilter.dock] }
         }
         if speed != 1 { events.append(.scrollWheel) }
         let mask = events.reduce(CGEventMask(0)) { $0 | 1 << $1.rawValue }
@@ -80,7 +100,7 @@ final class PointerService {
             options: .defaultTap, eventsOfInterest: mask, callback: { _, type, event, context in
                 if let context {
                     let service = Unmanaged<PointerService>.fromOpaque(context).takeUnretainedValue()
-                    service.handle(type, event)
+                    if service.suppress(type, event) { return nil }
                 }
                 return Unmanaged.passUnretained(event)
             }, userInfo: context) else { return }
@@ -91,15 +111,19 @@ final class PointerService {
         CGEvent.tapEnable(tap: port, enable: true)
     }
 
-    private func handle(_ type: CGEventType, _ event: CGEvent) {
+    private func suppress(_ type: CGEventType, _ event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             click = MiddleClick()
+            desktopSwipe = DesktopSwipeFilter()
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
         } else if type == .scrollWheel {
             scroll.apply(to: event)
+        } else if type == DesktopSwipeFilter.gesture || type == DesktopSwipeFilter.dock {
+            return desktopSwipe.suppress(type, event, fourFingers: contacts.hasFingers(4))
         } else {
-            click.remap(event, threeFingers: contacts.hasThreeFingers)
+            click.remap(event, threeFingers: contacts.hasFingers(3))
         }
+        return false
     }
 
     private func removeTap() {
@@ -107,6 +131,7 @@ final class PointerService {
         if let tap { CFMachPortInvalidate(tap) }
         tap = nil
         click = MiddleClick()
+        desktopSwipe = DesktopSwipeFilter()
     }
 
     private func stop() {
