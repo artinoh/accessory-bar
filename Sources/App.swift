@@ -6,6 +6,8 @@ import ServiceManagement
 final class AccessoryBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var status: NSStatusItem?
     private var readings: [Reading] = []
+    private let refreshRates = RefreshRateMenu()
+    private let refreshRateTag = 1
     private lazy var monitor = BatteryMonitor { [weak self] values in self?.show(values) }
 
     private lazy var pointer = PointerService { [weak self] in
@@ -73,6 +75,7 @@ final class AccessoryBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(item)
         }
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Refresh Rate", action: nil, keyEquivalent: "").tag = refreshRateTag
         let speed = NSMenuItem()
         let width = max(254, menu.items.first?.view?.frame.width ?? 0)
         speed.view = ScrollSpeedView(speed: pointer.speed, width: width, changed: pointer.setSpeed)
@@ -106,7 +109,10 @@ final class AccessoryBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return menu
     }
 
-    func menuWillOpen(_ menu: NSMenu) {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        if let item = menu.item(withTag: refreshRateTag) {
+            refreshRates.update(item, displays: DisplayModes.connected())
+        }
         let natural = menu.items.first { $0.action == #selector(toggleNaturalScrolling) }
         natural?.state = NaturalScrolling.enabled ? .on : .off
     }
