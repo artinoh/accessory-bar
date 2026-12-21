@@ -7,8 +7,8 @@ private struct StubSource: BatterySource {
 
 @main
 struct BatteryTests {
-    @MainActor static func main() {
-        testDisplayRates()
+    static func main() {
+        testMonitorSwitch()
         testMiddleClick()
         testSwipeArrows()
         testScrollSpeed()

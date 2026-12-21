@@ -6,9 +6,12 @@ import ServiceManagement
 final class AccessoryBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var status: NSStatusItem?
     private var readings: [Reading] = []
-    private let refreshRates = RefreshRateMenu()
-    private let refreshRateTag = 1
     private lazy var monitor = BatteryMonitor { [weak self] values in self?.show(values) }
+    private lazy var switching = MonitorSwitch { [weak self] in
+        guard let self else { return }
+        self.show(self.readings)
+        self.monitor.refresh()
+    }
 
     private lazy var pointer = PointerService { [weak self] in
         guard let self, let status = self.status else { return }
@@ -25,6 +28,8 @@ final class AccessoryBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         monitor.start()
+        switching.start()
+        if CommandLine.arguments.contains("--enable-monitor-switch") { switching.enroll() }
         if CommandLine.arguments.contains("--enable-middle-click") {
             pointer.setMiddleClick(true)
         } else if CommandLine.arguments.contains("--enable-swipe-arrows") {
@@ -45,7 +50,7 @@ final class AccessoryBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func show(_ values: [Reading]) {
         readings = values
-        guard !values.isEmpty else {
+        guard !values.isEmpty || switching.needsAttention else {
             if let status { NSStatusBar.system.removeStatusItem(status) }
             status = nil
             return
@@ -55,9 +60,10 @@ final class AccessoryBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
             status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         }
         status?.menu = makeMenu()
-        let description = values.map(\.summary).joined(separator: "\n")
+        let description = values.isEmpty ? switching.message : values.map(\.summary).joined(separator: "\n")
         let button = status?.button
-        button?.image = BarLabel(readings: values).image()
+        button?.image = values.isEmpty ? NSImage(systemSymbolName: "keyboard", accessibilityDescription: description)
+                                       : BarLabel(readings: values).image()
         button?.toolTip = description
         button?.setAccessibilityLabel(description)
     }
@@ -75,7 +81,16 @@ final class AccessoryBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Refresh Rate", action: nil, keyEquivalent: "").tag = refreshRateTag
+        let handoff = menu.addItem(withTitle: "Switch with Monitor", action: #selector(toggleSwitch), keyEquivalent: "")
+        handoff.target = self
+        handoff.state = switching.enabled ? .on : .off
+        if #available(macOS 14.4, *) { handoff.subtitle = switching.message }
+        else if let message = switching.message { menu.addItem(withTitle: message, action: nil, keyEquivalent: "") }
+        if switching.enabled && switching.needsAttention {
+            menu.addItem(withTitle: "Retry Keyboard and Trackpad", action: #selector(retrySwitch),
+                         keyEquivalent: "").target = self
+        }
+        menu.addItem(.separator())
         let speed = NSMenuItem()
         let width = max(254, menu.items.first?.view?.frame.width ?? 0)
         speed.view = ScrollSpeedView(speed: pointer.speed, width: width, changed: pointer.setSpeed)
@@ -110,9 +125,6 @@ final class AccessoryBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        if let item = menu.item(withTag: refreshRateTag) {
-            refreshRates.update(item, displays: DisplayModes.connected())
-        }
         let natural = menu.items.first { $0.action == #selector(toggleNaturalScrolling) }
         natural?.state = NaturalScrolling.enabled ? .on : .off
     }
@@ -128,6 +140,28 @@ final class AccessoryBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func refresh() {
         monitor.refresh()
+    }
+
+    @objc private func toggleSwitch() {
+        if switching.enabled {
+            switching.disable()
+            return
+        }
+        guard !switching.learning else { return }
+        let alert = NSAlert()
+        alert.messageText = "Switch your keyboard and trackpad with this monitor?"
+        alert.informativeText = """
+        For setup, connect both devices to the monitor’s USB ports and turn on Bluetooth. Repeat this once on each Mac, then unplug the two accessory cables.
+
+        Moving the monitor cable removes these two Bluetooth pairings on the old Mac so the new Mac can pair. Touch ID stays separate. Device addresses and the hub model stay on this Mac.
+        """
+        alert.addButton(withTitle: "Enable Switching")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn { switching.enroll() }
+    }
+
+    @objc private func retrySwitch() {
+        switching.check(retry: true)
     }
 
     @objc private func toggleMiddleClick() {

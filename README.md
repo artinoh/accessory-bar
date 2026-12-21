@@ -26,11 +26,26 @@ The app refreshes after audio device changes, on wake, and every 12 seconds. Use
 
 To run automatically, choose **Open at Login** from the installed app’s menu.
 
-## Monitor refresh rate
+## Switch a keyboard and trackpad with a USB-C monitor
 
-Open **Refresh Rate** in the menu to see the current rate of connected external monitors. Choose a rate under **Both Displays** to change two monitors together. Use **Left** or **Right** to change just one. For stacked monitors these are **Top** and **Bottom**. **Mixed** means the current rates differ.
+**Switch with Monitor** lets two Macs use the same wireless Magic Keyboard and Magic Trackpad. Move the monitor’s USB-C cable between laptops to switch. Each Mac detects the USB hub locally, so the Macs can be on different networks. No server, network pairing code or shared Apple Account is required.
 
-The menu lists rates macOS offers at the current resolution and scaling. Shared choices are available on every listed display. Accessory Bar reads the choices each time the menu opens and asks macOS to save a rate only when you select it. Mirrored and built-in screens are left to System Settings.
+### Set up each Mac once
+
+1. Connect both powered-on accessories to data ports on the same monitor with their charging cables. Turn on Bluetooth and connect the monitor to the first Mac.
+2. Wait for macOS to pair both accessories. Open Accessory Bar, turn on **Open at Login**, then select **Switch with Monitor** and confirm. Allow Bluetooth if prompted.
+3. Leave the accessories plugged into the monitor. Move its USB-C cable to the other Mac and repeat step 2 there.
+4. Unplug the two accessory cables and leave the devices switched on. After that, move just the monitor cable.
+
+Use a hub that disconnects from the old Mac when the cable moves. Changing the monitor’s video input alone may leave the hub connected. With the lids closed, the old Mac needs time to release the devices before it sleeps. The receiving Mac needs to wake with Accessory Bar running. While undocked, a Mac that starts Accessory Bar leaves its Bluetooth pairings alone.
+
+### What happens during a switch
+
+After a short delay the old Mac removes the two registered Bluetooth pairings. The new Mac tries to pair and connect for up to 90 seconds. A device still connected over USB stays wired. Complete any Bluetooth confirmation shown by macOS. Touch ID uses a separate secure pairing and does not move with the keyboard.
+
+If one device stays disconnected, switch it off and on, then choose **Retry Keyboard and Trackpad** on the receiving Mac. Connecting a data cable to that Mac can also restore pairing. If the old Mac fell asleep before releasing a device, wake it while it is undocked. To change hardware, turn switching off and set it up again on each Mac.
+
+Setup requires exactly one saved Apple Bluetooth device matching each wired accessory model. The local preference stores the two Bluetooth addresses, accessory models and the USB hub’s vendor and product identifiers. Identical hub paths can match the same setup. Turning off **Switch with Monitor** clears the preference and leaves existing pairings intact. The feature uses IOBluetooth and the private device removal method, which can change in a macOS update.
 
 ## Scroll speed
 
@@ -58,7 +73,8 @@ The app uses Accessibility and the private macOS MultitouchSupport framework. Mi
 - `Devices.swift` supplies two implementations of `BatterySource`. One reads IOKit. The other parses only connected devices from the local Bluetooth report. Charging status comes from `pmset -g accps` and must match the connected accessory’s name and percentage.
 - `Monitor.swift` coordinates reads off the main thread and delivers changes to the UI.
 - `Views.swift` draws the menu bar label and device list.
-- `DisplayRates.swift` matches and applies monitor modes. `RefreshRateMenu.swift` builds the shared and individual rate menus.
+- `MonitorDesk.swift` identifies the wired devices and their common hub. `USBChanges.swift` watches USB events.
+- `MonitorSwitch.swift` handles setup, cable changes and retries. `BluetoothLink.swift` manages the two Bluetooth connections.
 - `TrackpadContacts.swift` reads contact counts and four-finger positions per trackpad.
 - `SwipeArrows.swift` recognizes horizontal swipes, filters desktop gestures and sends arrow keys.
 - `MiddleClick.swift` maps button events.

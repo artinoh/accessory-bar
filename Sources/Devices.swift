@@ -78,14 +78,15 @@ struct ChargingReport {
 }
 
 struct BluetoothSource: BatterySource {
-    func read() -> Readings {
-        let data = systemReport("/usr/sbin/system_profiler", ["SPBluetoothDataType", "-json", "-timeout", "6"])
-        return BluetoothReport.parse(data) ?? [:]
+    static func report() -> Data {
+        systemReport("/usr/sbin/system_profiler", ["SPBluetoothDataType", "-json", "-timeout", "6"])
     }
+
+    func read() -> Readings { BluetoothReport.parse(Self.report()) ?? [:] }
 }
 
 enum BluetoothReport {
-    private static func identifier(_ value: Any?) -> Int? {
+    static func identifier(_ value: Any?) -> Int? {
         if let n = value as? Int { return n }
         guard let text = value as? String else { return nil }
         return text.lowercased().hasPrefix("0x") ? Int(text.dropFirst(2), radix: 16) : Int(text)
